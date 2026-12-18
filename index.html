@@ -30,11 +30,29 @@
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": "Scrap Market UAE",
-  "url": "https://scrap-market-uae.github.io/Scrap-Market-UAE/",
-  "description": "A UAE marketplace for scrap metal, recyclable materials, vehicle parts, machinery and useful second-hand goods.",
-  "inLanguage": ["en", "ar", "ur", "hi", "bn", "fil", "ne", "ml", "ta", "te"]
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://scrap-market-uae.github.io/Scrap-Market-UAE/#organization",
+      "name": "Scrap Market UAE",
+      "url": "https://scrap-market-uae.github.io/Scrap-Market-UAE/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://scrap-market-uae.github.io/Scrap-Market-UAE/icon-512.svg"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://scrap-market-uae.github.io/Scrap-Market-UAE/#website",
+      "name": "Scrap Market UAE",
+      "url": "https://scrap-market-uae.github.io/Scrap-Market-UAE/",
+      "description": "A UAE marketplace for scrap metal, recyclable materials, vehicle parts, machinery and useful second-hand goods.",
+      "inLanguage": ["en", "ar", "ur", "hi", "bn", "fil", "ne", "ml", "ta", "te"],
+      "publisher": {
+        "@id": "https://scrap-market-uae.github.io/Scrap-Market-UAE/#organization"
+      }
+    }
+  ]
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
