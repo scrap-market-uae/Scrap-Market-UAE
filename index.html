@@ -2398,7 +2398,7 @@ async function uploadMedia(fileList){
   throw error;
  }
  const video=videos;
- return {image_url:images?uploaded[0].url:null,media_urls:images?uploaded.map(item=>item.url):[],video_url:video?uploaded[0].url:null,media_type:video?"video":"image"};
+ return {image_url:images?uploaded[0].url:null,media_urls:images?uploaded.map(item=>item.url):[],video_url:video?uploaded[0].url:null,media_type:video?"video":"image",uploaded_paths:uploaded.map(item=>item.path)};
 }
 el("adCategory").addEventListener("change",()=>{
  const active=el("adCategory").value==="Other Scrap";
@@ -2418,7 +2418,9 @@ el("adForm").addEventListener("submit",async e=>{
   if(!hasAcceptedMarketplaceTerms){const {error:termsError}=await db.rpc("accept_marketplace_terms");if(termsError)throw termsError;hasAcceptedMarketplaceTerms=true;}
   const media=await uploadMedia(el("adMedia").files);
   const record={user_id:user.id,title,category,description:finalDescription,location:el("adLocation").value.trim(),price:el("adPrice").value?Number(el("adPrice").value):null,contact_phone:el("adContactPhone").value.trim(),status:"pending",terms_accepted_at:new Date().toISOString(),...media};
-  const {error}=await db.from("ads").insert(record);if(error)throw error;
+  const uploadedPaths=record.uploaded_paths||[];delete record.uploaded_paths;
+  const {error}=await db.from("ads").insert(record);
+  if(error){if(uploadedPaths.length)await db.storage.from(BUCKET).remove(uploadedPaths);throw error;}
   el("adForm").reset();say("Your advertisement has been submitted for administrator approval.");showPage("account");await loadMyAds();
  }catch(err){say("Could not submit ad: "+(err.message||err))}
  finally{button.disabled=false;button.textContent="Submit for Approval"}
