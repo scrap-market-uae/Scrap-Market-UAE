@@ -197,6 +197,15 @@ footer{background:var(--green);color:#fff;text-align:center;padding:24px 15px;fo
   <div class="panel">
     <h2 class="section-title">My Account</h2>
     <div id="accountInfo" class="notice">You are not signed in.</div>
+    <div id="profileFormWrap" class="hidden">
+      <h3 class="sub-title">Complete Your Profile</h3>
+      <p class="hint">Your name and UAE location are required before posting advertisements or contacting sellers.</p>
+      <form id="profileForm">
+        <label>Full Name *</label><input id="profileFullName" maxlength="100" required autocomplete="name" placeholder="Enter your name">
+        <label>Your UAE Location *</label><input id="profileLocation" maxlength="100" required placeholder="Example: Ajman, UAE">
+        <button class="btn" id="saveProfileBtn" type="submit">Save Profile</button>
+      </form>
+    </div>
     <div id="loginBox">
       <button class="btn" onclick="googleLogin()">Continue with Google</button>
       <hr><h3 class="sub-title">Phone Login</h3>
@@ -219,7 +228,7 @@ footer{background:var(--green);color:#fff;text-align:center;padding:24px 15px;fo
       <div class="stats">
         <div class="stat"><strong id="countAll">0</strong><span>Total Ads</span></div>
         <div class="stat"><strong id="countPending">0</strong><span>Pending</span></div>
-        <div class="stat"><strong id="countUsers">0</strong><span>Advertisers</span></div>
+        <div class="stat"><strong id="countUsers">—</strong><span>Registered Users</span></div>
         <div class="stat"><strong id="countMessages">0</strong><span>Messages</span></div>
         <div class="stat"><strong id="countReports">0</strong><span>Reports</span></div>
         <div class="stat"><strong id="countScrapAds">0</strong><span>Legacy Scrap Ads</span></div>
@@ -2322,6 +2331,7 @@ let user=null,isAdmin=false,approvedAds=[],approvedScrapAds=[],chatRefresh=null,
 function el(id){return document.getElementById(id)}
 function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function admin(){return !!user&&isAdmin}
+function userProfileComplete(){return !!user&&!!String(user.user_metadata?.full_name||user.user_metadata?.name||"").trim()&&!!String(user.user_metadata?.market_location||"").trim()}
 function say(m){alert(uiText(m))}
 function showPage(name){
  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
@@ -2370,11 +2380,16 @@ async function refreshAuth(){
  hasAcceptedMarketplaceTerms=false;
  if(user){const {data:termsAcceptance,error:termsError}=await db.from("user_terms_acceptances").select("user_id").eq("user_id",user.id).maybeSingle();hasAcceptedMarketplaceTerms=!termsError&&!!termsAcceptance;}
  const logged=!!user;
+ const profileName=String(user?.user_metadata?.full_name||user?.user_metadata?.name||"").trim();
+ const profileLocation=String(user?.user_metadata?.market_location||"").trim();
+ const profileComplete=userProfileComplete();
+ el("profileFormWrap").classList.toggle("hidden",!logged);
+ if(logged){el("profileFullName").value=profileName;el("profileLocation").value=profileLocation;}
  el("loginBox").classList.toggle("hidden",logged);
  el("logoutBtn").classList.toggle("hidden",!logged);
  el("deleteAccountBtn").classList.toggle("hidden",!logged);
  el("postSignInNotice").classList.toggle("hidden",logged);
- el("accountInfo").innerHTML=logged?`Signed in as <strong>${safe(user.email||user.phone||"Marketplace user")}</strong>${admin()?' <span class="pill approved">ADMIN</span>':''}`:"You are not signed in.";
+ el("accountInfo").innerHTML=logged?`Signed in as <strong>${safe(user.email||user.phone||"Marketplace user")}</strong>${admin()?' <span class="pill approved">ADMIN</span>':''}<br>${profileComplete?"Profile complete":"Please complete your name and UAE location to post ads and contact sellers."}`:"You are not signed in.";
  ["desktopAdmin","bottomAdmin"].forEach(id=>el(id).classList.toggle("hidden",!admin()));
  refreshTermsControls();
  await loadMyAds();
@@ -2503,8 +2518,21 @@ el("adCategory").addEventListener("change",()=>{
  el("otherScrapName").required=active;
  if(!active)el("otherScrapName").value="";
 });
+el("profileForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!user)return say("Please sign in first.");
+ const fullName=el("profileFullName").value.trim(),marketLocation=el("profileLocation").value.trim();
+ if(!fullName||!marketLocation)return say("Please enter your full name and UAE location.");
+ const button=el("saveProfileBtn");button.disabled=true;button.textContent="Saving...";
+ try{
+  const {data,error}=await db.auth.updateUser({data:{...user.user_metadata,full_name:fullName,market_location:marketLocation}});
+  if(error)throw error;
+  user=data.user||user;await refreshAuth();say("Your profile has been saved.");
+ }catch(error){say("Could not save profile: "+(error.message||error))}
+ finally{button.disabled=false;button.textContent="Save Profile"}
+});
 el("adForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!user)return say("Please sign in before posting.");
+ if(!userProfileComplete()){showPage("account");return say("Please complete your name and UAE location before posting.");}
  const title=el("adTitle").value.trim(),category=el("adCategory").selectedOptions[0]?.dataset.category||el("adCategory").value,description=el("adDescription").value.trim();
  const otherName=category==="Other Scrap"?el("otherScrapName").value.trim():"";
  const finalDescription=category==="Other Scrap"?"Other Scrap item: "+otherName+"\n\n"+description:description;
@@ -2532,6 +2560,7 @@ async function renewAd(adId){
 }
 async function openChat(adId,receiverId,title){
  if(!user)return say("Please sign in first.");
+ if(!userProfileComplete()){showPage("account");return say("Please complete your name and UAE location before contacting sellers.");}
  if(receiverId===user.id)return say("This is your own advertisement.");
  el("chatAdId").value=adId;el("chatReceiver").value=receiverId;el("chatHeading").textContent="Chat: "+title;
  showPage("messages");el("chatArea").classList.remove("hidden");refreshTermsControls();await refreshBlockControls();await loadChatMessages();
@@ -2653,7 +2682,8 @@ async function refreshAdmin(){
  if(ads.error){el("adminAds").innerHTML=`<p class="hint">${safe(ads.error.message)}</p>`;return}
  const a=ads.data||[],r=reports.data||[],sa=scrapAds.data||[];
  el("countAll").textContent=a.length+sa.length;el("countPending").textContent=a.filter(x=>x.status==="pending").length+sa.filter(x=>x.status==="pending").length;
- el("countUsers").textContent=new Set(a.map(x=>x.user_id)).size;el("countMessages").textContent="—";el("countReports").textContent=r.length;el("countScrapAds").textContent=sa.length;
+ const {data:registeredUsers,error:userCountError}=await db.rpc("admin_registered_user_count");
+ el("countUsers").textContent=userCountError?"—":registeredUsers;el("countMessages").textContent="—";el("countReports").textContent=r.length;el("countScrapAds").textContent=sa.length;
  await loadAdminAds(a);await loadAdminScrapAds(sa);
  el("adminMessageLog").innerHTML="<p class='hint'>Private conversations are visible only to their participants. Administrators cannot read message contents.</p>";
  el("adminReports").innerHTML=reports.error?`<p class="hint">${safe(reports.error.message)}</p>`:(r.length?r.map(x=>`<div class="list-item"><strong>${x.target_user_id?"User: "+safe(x.target_user_id):"Ad: "+safe(x.ad_id)}</strong><p>${safe(x.reason)}</p><span class="pill">${safe(x.status)}</span> <button class="btn light small" onclick="closeReport('${safe(x.id)}')">Mark Reviewed</button></div>`).join(""):"<p class='hint'>No reports.</p>");
