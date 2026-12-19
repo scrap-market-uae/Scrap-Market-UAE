@@ -87,6 +87,9 @@ el("deleteBtn").addEventListener("click",async()=>{
  if(!confirm("Permanently delete your Scrap Market UAE account and associated data? This cannot be undone."))return;
  el("deleteBtn").disabled=true;
  try{
+  const {data:canDelete,error:checkError}=await db.rpc("can_delete_my_account");
+  if(checkError)throw checkError;
+  if(canDelete!==true){say("Admin accounts cannot be deleted through self-service. Contact the platform owner if an Admin account must be changed.");return;}
   const storage=db.storage.from(BUCKET);
   const paths=[];
   const folders=[currentUser.id];
