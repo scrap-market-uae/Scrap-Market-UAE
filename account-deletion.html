@@ -87,31 +87,13 @@ el("deleteBtn").addEventListener("click",async()=>{
  if(!confirm("Permanently delete your Scrap Market UAE account and associated data? This cannot be undone."))return;
  el("deleteBtn").disabled=true;
  try{
-  const storage=db.storage.from(BUCKET);
-  const paths=[];
-  const folders=[currentUser.id];
-  while(folders.length){
-   const folder=folders.pop();
-   let offset=0;
-   while(true){
-    const {data:items,error:listError}=await storage.list(folder,{limit:1000,offset});
-    if(listError)throw listError;
-    for(const item of items||[]){
-     if(!item.name||item.name.startsWith("."))continue;
-     const itemPath=folder+"/"+item.name;
-     if(item.id==null&&!item.metadata)folders.push(itemPath);
-     else paths.push(itemPath);
-    }
-    if(!items||items.length<1000)break;
-    offset+=1000;
-   }
-  }
-  for(let i=0;i<paths.length;i+=100){
-   const {error:removeError}=await storage.remove(paths.slice(i,i+100));
-   if(removeError)throw removeError;
-  }
+  const {data:canDelete,error:checkError}=await db.rpc("can_delete_my_account");
+  if(checkError)throw checkError;
+  if(canDelete!==true){say("Admin accounts cannot be deleted through self-service. Contact the platform owner if an Admin account must be changed.");return;}
   const {error}=await db.rpc("delete_my_account");
   if(error)throw error;
+  // Do not delete media before the database guard confirms account deletion.
+  // Orphaned media can be removed later by a privileged maintenance task.
   await db.auth.signOut().catch(()=>{});
   currentUser=null;await refresh();
   say("Your account and associated data have been deleted.");
