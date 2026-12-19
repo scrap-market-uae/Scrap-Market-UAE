@@ -2577,7 +2577,7 @@ function setupMessageRealtime(){
  messageRealtimeChannel=db.channel("market-messages-"+user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"receiver_id=eq."+user.id},async payload=>{
   await updateUnreadBadge();
   if(el("page-messages").classList.contains("active")){await loadConversations();if(!el("chatArea").classList.contains("hidden")&&el("chatReceiver").value===payload.new.sender_id&&el("chatAdId").value===payload.new.ad_id)await loadChatMessages();}
-  if("Notification" in window&&Notification.permission==="granted"){const title=payload.new.sender_name||"New marketplace message";const options={body:String(payload.new.body||"You received a new message.").slice(0,140),icon:"./icon-192.png",badge:"./icon-192.png",tag:"market-message-"+payload.new.id,data:{url:APP_URL}};try{const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}catch(error){console.warn("Message notification unavailable:",error);}}
+  if("Notification" in window&&Notification.permission==="granted"){try{const registration=await navigator.serviceWorker.ready;const subscription=await registration.pushManager.getSubscription();if(!subscription){const title=payload.new.sender_name||"New marketplace message";await registration.showNotification(title,{body:String(payload.new.body||"You received a new message.").slice(0,140),icon:"./icon-192.png",badge:"./icon-192.png",tag:"market-message-"+payload.new.id,data:{url:APP_URL}});}}catch(error){console.warn("Fallback message notification unavailable:",error);}}
  }).subscribe();
 }
 const VAPID_PUBLIC_KEY = "CONFIGURE_VAPID_PUBLIC_KEY";
