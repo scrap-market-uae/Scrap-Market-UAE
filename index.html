@@ -2321,7 +2321,7 @@ let user=null,isAdmin=false,approvedAds=[],approvedScrapAds=[],chatRefresh=null,
 function el(id){return document.getElementById(id)}
 function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function admin(){return !!user&&isAdmin}
-function say(m){alert(m)}
+function say(m){alert(uiText(m))}
 function showPage(name){
  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
  el("page-"+name).classList.add("active");
