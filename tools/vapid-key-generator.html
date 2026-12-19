@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Scrap Market UAE — Push Key Setup</title>
+<style>
+body{font:16px Arial,sans-serif;background:#f5f8f6;color:#17251f;margin:0;padding:24px;max-width:760px;margin:auto}
+main{background:#fff;padding:24px;border:1px solid #e1eae4;border-radius:16px}
+h1{color:#123d32}p{line-height:1.5}.warning{background:#fff2d6;padding:12px;border-radius:10px;color:#674d0c}
+button{background:#123d32;color:#fff;border:0;border-radius:9px;padding:12px 16px;font-weight:bold;margin:8px 8px 8px 0}
+textarea{width:100%;min-height:76px;padding:10px;border:1px solid #ccd9d0;border-radius:8px;box-sizing:border-box;word-break:break-all}
+label{display:block;font-weight:bold;margin:16px 0 6px}.small{font-size:13px;color:#64756b}
+</style>
+</head>
+<body>
+<main>
+<h1>Scrap Market UAE — Push Notification Setup</h1>
+<p>This page creates a VAPID key pair directly inside your browser. The keys are not uploaded or sent to any server by this page.</p>
+<p class="warning"><strong>Security:</strong> Keep the private key secret. Never send it in WhatsApp, email, or ChatGPT. Add it only to Supabase Edge Function Secrets. The public key is safe to share with the app administrator.</p>
+<button id="generate">Generate new keys</button>
+<div id="output" hidden>
+<label for="publicKey">Public key (safe to share)</label>
+<textarea id="publicKey" readonly></textarea>
+<button data-copy="publicKey">Copy public key</button>
+<label for="privateKey">Private key (keep secret)</label>
+<textarea id="privateKey" readonly></textarea>
+<button data-copy="privateKey">Copy private key</button>
+<p class="small">Save both keys securely. If you lose the private key, generate a new pair and update both the Supabase secret and the app's public key together.</p>
+</div>
+<p id="status" class="small" role="status"></p>
+</main>
+<script>
+function b64url(bytes){let binary="";for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+document.getElementById("generate").addEventListener("click",async()=>{
+ const status=document.getElementById("status");
+ try{
+  status.textContent="Generating keys on this device…";
+  const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+  const pub=await crypto.subtle.exportKey("jwk",pair.publicKey);
+  const priv=await crypto.subtle.exportKey("jwk",pair.privateKey);
+  const publicBytes=new Uint8Array(65);publicBytes[0]=4;
+  const x=Uint8Array.from(atob(pub.x.replace(/-/g,"+").replace(/_/g,"/")+"=="),c=>c.charCodeAt(0));
+  const y=Uint8Array.from(atob(pub.y.replace(/-/g,"+").replace(/_/g,"/")+"=="),c=>c.charCodeAt(0));
+  publicBytes.set(x,1);publicBytes.set(y,33);
+  document.getElementById("publicKey").value=b64url(publicBytes);
+  document.getElementById("privateKey").value=priv.d;
+  document.getElementById("output").hidden=false;
+  status.textContent="Keys generated locally. Copy the public key to the administrator and the private key directly into Supabase Secrets.";
+ }catch(error){status.textContent="Key generation failed: "+error.message;}
+});
+document.querySelectorAll("[data-copy]").forEach(button=>button.addEventListener("click",async()=>{
+ const field=document.getElementById(button.dataset.copy);
+ try{await navigator.clipboard.writeText(field.value);button.textContent="Copied";}catch{field.select();document.execCommand("copy");button.textContent="Copied";}
+}));
+</script>
+</body>
+</html>
