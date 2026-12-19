@@ -1,4 +1,4 @@
-const CACHE_NAME = "scrap-market-uae-v22";
+const CACHE_NAME = "scrap-market-uae-v23";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -86,6 +86,27 @@ self.addEventListener("fetch", event => {
   })());
 });
 
+
+
+self.addEventListener("push", event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : "You received a new message." };
+  }
+
+  const title = payload.title || "Scrap Market UAE";
+  const options = {
+    body: payload.body || "You received a new marketplace message.",
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: payload.tag || "scrap-market-message",
+    data: { url: payload.url || "./#page-messages" },
+    renotify: true,
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();

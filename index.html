@@ -2410,7 +2410,8 @@ async function verifyPhoneOtp(){
  const {error}=await db.auth.verifyOtp({phone,token,type:"sms"});if(error)return say(error.message);
  say("Login successful.");await refreshAuth();
 }
-async function logout(){const {error}=await db.auth.signOut();if(error)return say(error.message);user=null;await refreshAuth();showPage("home")}
+async function disablePushNotifications(){try{if(!("serviceWorker" in navigator))return;const registration=await navigator.serviceWorker.ready;const subscription=await registration.pushManager.getSubscription();if(subscription){await db.from("push_subscriptions").delete().eq("endpoint",subscription.endpoint);await subscription.unsubscribe();}}catch(error){console.warn("Could not remove this device push subscription:",error);}}
+async function logout(){await disablePushNotifications();const {error}=await db.auth.signOut();if(error)return say(error.message);user=null;await refreshAuth();showPage("home")}
 async function deleteMyAccount(){
  if(!user)return say("Please sign in first.");
  if(!confirm(uiText("Permanently delete your Scrap Market UAE account, advertisements, messages, reports and uploaded media? This cannot be undone.")))return;
@@ -2577,13 +2578,33 @@ function setupMessageRealtime(){
  messageRealtimeChannel=db.channel("market-messages-"+user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"receiver_id=eq."+user.id},async payload=>{
   await updateUnreadBadge();
   if(el("page-messages").classList.contains("active")){await loadConversations();if(!el("chatArea").classList.contains("hidden")&&el("chatReceiver").value===payload.new.sender_id&&el("chatAdId").value===payload.new.ad_id)await loadChatMessages();}
-  if("Notification" in window&&Notification.permission==="granted"){const title=payload.new.sender_name||"New marketplace message";const options={body:String(payload.new.body||"You received a new message.").slice(0,140),icon:"./icon-192.png",badge:"./icon-192.png",tag:"market-message-"+payload.new.id,data:{url:APP_URL}};try{const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}catch(error){console.warn("Message notification unavailable:",error);}}
+  if("Notification" in window&&Notification.permission==="granted"){try{const registration=await navigator.serviceWorker.ready;const subscription=await registration.pushManager.getSubscription();if(!subscription){const title=payload.new.sender_name||"New marketplace message";await registration.showNotification(title,{body:String(payload.new.body||"You received a new message.").slice(0,140),icon:"./icon-192.png",badge:"./icon-192.png",tag:"market-message-"+payload.new.id,data:{url:APP_URL}});}}catch(error){console.warn("Fallback message notification unavailable:",error);}}
  }).subscribe();
 }
+const VAPID_PUBLIC_KEY = "CONFIGURE_VAPID_PUBLIC_KEY";
+function urlBase64ToUint8Array(value){
+ const padding="=".repeat((4-value.length%4)%4);
+ const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+ const raw=atob(base64),output=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)output[i]=raw.charCodeAt(i);
+ return output;
+}
 async function requestMessageNotifications(){
- if(!("Notification" in window))return say("This browser does not support notifications.");
- const permission=await Notification.requestPermission();
- say(permission==="granted"?"Message notifications are enabled on this device.":"Notifications were not enabled. Allow them in your browser or phone settings.");
+ if(!user)return say("Please sign in before enabling message notifications.");
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return say("Push notifications are not supported by this browser. On iPhone, install the website to your Home Screen first.");
+ if(VAPID_PUBLIC_KEY==="CONFIGURE_VAPID_PUBLIC_KEY")return say("Push notification setup is not finished yet. Please try again after the platform setup is complete.");
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=="granted")return say("Notifications were not enabled. Allow them in your browser or phone settings.");
+  const registration=await navigator.serviceWorker.ready;
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});
+  const data=subscription.toJSON(),keys=data.keys||{};
+  if(!keys.p256dh||!keys.auth)throw new Error("The browser did not provide a valid push subscription.");
+  const {error}=await db.from("push_subscriptions").upsert({user_id:user.id,endpoint:subscription.endpoint,p256dh:keys.p256dh,auth:keys.auth,updated_at:new Date().toISOString()},{onConflict:"endpoint"});
+  if(error)throw error;
+  say("Push notifications are enabled on this device. You can receive messages even when the app is closed.");
+ }catch(error){console.error("Push subscription failed:",error);say("Could not enable push notifications: "+(error.message||"Please try again."));}
 }
 async function loadConversations(){
  if(!user){el("messagesNotice").classList.remove("hidden");el("conversationList").innerHTML="";el("chatArea").classList.add("hidden");await updateUnreadBadge();return}
@@ -2664,8 +2685,9 @@ async function sendChatMessage(){
  const body=el("chatText").value.trim(),ad_id=el("chatAdId").value,receiver_id=el("chatReceiver").value;
  if(!body||!ad_id||!receiver_id)return say("Write a message first.");
  if(!hasAcceptedMarketplaceTerms){if(!el("chatTermsAccepted").checked)return say("Please accept the Terms of Use before sending a message.");const {error:termsError}=await db.rpc("accept_marketplace_terms");if(termsError)return say("Terms acceptance failed: "+termsError.message);hasAcceptedMarketplaceTerms=true;refreshTermsControls();}
- const {error}=await db.from("messages").insert({ad_id,sender_id:user.id,receiver_id,body});
+ const {data:sentMessage,error}=await db.from("messages").insert({ad_id,sender_id:user.id,receiver_id,body}).select("id").single();
  if(error)return say("Message could not be sent: "+error.message);
+ db.functions.invoke("send-message-push",{body:{message_id:sentMessage.id}}).then(({error:pushError})=>{if(pushError)console.warn("Push delivery could not be requested:",pushError.message);}).catch(error=>console.warn("Push delivery could not be requested:",error));
  el("chatText").value="";await loadChatMessages();await loadConversations();
 }
 async function reportAd(adId){
@@ -2775,7 +2797,7 @@ async function closeReport(id){
 }
 db.auth.onAuthStateChange(()=>{setTimeout(refreshAuth,0)});
 trackPageView("home");
-(async()=>{setLanguage(localStorage.getItem("scrapMarketLanguage")||"en");await refreshAuth();await loadHomeAds()})();
+(async()=>{setLanguage(localStorage.getItem("scrapMarketLanguage")||"en");await refreshAuth();await loadHomeAds();if(location.hash==="#page-messages")showPage("messages");})();
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("Service worker registration failed:",error)));}
 </script>
 <script src="./pwa-install.js"></script>
