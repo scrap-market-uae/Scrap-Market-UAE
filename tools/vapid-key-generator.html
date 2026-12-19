@@ -41,8 +41,9 @@ document.getElementById("generate").addEventListener("click",async()=>{
   const pub=await crypto.subtle.exportKey("jwk",pair.publicKey);
   const priv=await crypto.subtle.exportKey("jwk",pair.privateKey);
   const publicBytes=new Uint8Array(65);publicBytes[0]=4;
-  const x=Uint8Array.from(atob(pub.x.replace(/-/g,"+").replace(/_/g,"/")+"=="),c=>c.charCodeAt(0));
-  const y=Uint8Array.from(atob(pub.y.replace(/-/g,"+").replace(/_/g,"/")+"=="),c=>c.charCodeAt(0));
+  const decode=value=>{const base=value.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(base+"=".repeat((4-base.length%4)%4)),c=>c.charCodeAt(0));};
+  const x=decode(pub.x);
+  const y=decode(pub.y);
   publicBytes.set(x,1);publicBytes.set(y,33);
   document.getElementById("publicKey").value=b64url(publicBytes);
   document.getElementById("privateKey").value=priv.d;
