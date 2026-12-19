@@ -2592,7 +2592,11 @@ async function loadConversations(){
  if(error){el("conversationList").innerHTML=`<p class="hint">${safe(error.message)}</p>`;return}
  const rows=data||[],seen=new Set(),groups=[];
  rows.forEach(m=>{const other=m.sender_id===user.id?m.receiver_id:m.sender_id;const key=[m.ad_id,other].sort().join(":");if(!seen.has(key)){seen.add(key);const partner=rows.find(x=>x.ad_id===m.ad_id&&x.sender_id===other);groups.push({...m,other,displayName:partner?.sender_name||"Marketplace user",unread:rows.filter(x=>x.ad_id===m.ad_id&&x.sender_id===other&&x.receiver_id===user.id&&!x.read_at).length});}});
- el("conversationList").innerHTML=groups.length?groups.map(m=>`<div class="list-item"><strong>${safe(m.displayName)} · Ad: ${safe(m.ad_id)}</strong>${m.unread?` <span class="message-badge">${m.unread}</span>`:""}<p class="hint">${safe(m.body)}</p><button class="btn light small" onclick="openChat('${safe(m.ad_id)}','${safe(m.other)}','Marketplace conversation')">Open Conversation</button></div>`).join(""):"<p class='hint'>No messages yet. Open an approved ad and choose Message Seller.</p>";
+ const adIds=[...new Set(groups.map(m=>m.ad_id))];
+ const adResult=adIds.length?await db.from("ads").select("id,title,category").in("id",adIds):{data:[]};
+ const adMap=new Map((adResult.data||[]).map(ad=>[ad.id,ad]));
+ groups.forEach(m=>{const ad=adMap.get(m.ad_id);m.adLabel=ad?.title||ad?.category||("Ad #"+String(m.ad_id).slice(-5).toUpperCase());});
+ el("conversationList").innerHTML=groups.length?groups.map(m=>`<div class="list-item"><strong>${safe(m.displayName)} · ${safe(m.adLabel)}</strong>${m.unread?` <span class="message-badge">${m.unread}</span>`:""}<p class="hint">${safe(m.body)}</p><button class="btn light small" onclick="openChat('${safe(m.ad_id)}','${safe(m.other)}','Marketplace conversation')">Open Conversation</button></div>`).join(""):"<p class='hint'>No messages yet. Open an approved ad and choose Message Seller.</p>";
  await updateUnreadBadge();
 }
 
