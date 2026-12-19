@@ -157,7 +157,7 @@ footer{background:var(--green);color:#fff;text-align:center;padding:24px 15px;fo
     <form id="adForm">
       <label>Ad Title *</label><input id="adTitle" required maxlength="100" placeholder="Example: Copper Scrap Available">
       <label>Category *</label>
-      <select id="adCategory" required><option value="">Select category</option><option value="Scrap Metal">Scrap Metal</option><option value="Aluminum">Aluminum</option><option value="Copper">Copper</option><option value="Iron">Iron</option><option value="Batteries">Batteries</option><option value="Scrap Vehicles">Scrap Vehicles</option><option value="Vehicle Parts">Vehicle Parts</option><option value="Machinery">Machinery</option><option value="AC Scrap">AC Scrap</option><option value="Other Scrap">Other Scrap</option><option value="Used Goods">Used Goods</option></select>
+      <select id="adCategory" required><option value="" data-category="">Select category</option><option value="Scrap Metal" data-category="Scrap Metal">Scrap Metal</option><option value="Aluminum" data-category="Aluminum">Aluminum</option><option value="Copper" data-category="Copper">Copper</option><option value="Iron" data-category="Iron">Iron</option><option value="Batteries" data-category="Batteries">Batteries</option><option value="Scrap Vehicles" data-category="Scrap Vehicles">Scrap Vehicles</option><option value="Vehicle Parts" data-category="Vehicle Parts">Vehicle Parts</option><option value="Machinery" data-category="Machinery">Machinery</option><option value="AC Scrap" data-category="AC Scrap">AC Scrap</option><option value="Other Scrap" data-category="Other Scrap">Other Scrap</option><option value="Used Goods" data-category="Used Goods">Used Goods</option></select>
 <div id="otherScrapWrap" class="hidden"><label>Other Scrap item name *</label><input id="otherScrapName" maxlength="100" placeholder="Enter the item name"></div>
       <label>Description *</label><textarea id="adDescription" required maxlength="2000" placeholder="Describe the item clearly"></textarea>
       <label>Location *</label><input id="adLocation" required maxlength="100" placeholder="Example: Dubai, Sharjah">
@@ -2204,6 +2204,7 @@ function setLanguage(lang){
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  while(walker.nextNode()){
   const node=walker.currentNode;
+  if(node.parentElement&&node.parentElement.tagName==="OPTION")continue;
   if(!BASE_TEXT.has(node))BASE_TEXT.set(node,node.nodeValue);
   const base=BASE_TEXT.get(node);
   const original=base.trim();
@@ -2497,14 +2498,14 @@ async function uploadMedia(fileList){
  return {image_url:images?uploaded[0].url:null,media_urls:images?uploaded.map(item=>item.url):[],video_url:video?uploaded[0].url:null,media_type:video?"video":"image",uploaded_paths:uploaded.map(item=>item.path)};
 }
 el("adCategory").addEventListener("change",()=>{
- const active=el("adCategory").value==="Other Scrap";
+ const active=(el("adCategory").selectedOptions[0]?.dataset.category||el("adCategory").value)==="Other Scrap";
  el("otherScrapWrap").classList.toggle("hidden",!active);
  el("otherScrapName").required=active;
  if(!active)el("otherScrapName").value="";
 });
 el("adForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!user)return say("Please sign in before posting.");
- const title=el("adTitle").value.trim(),category=el("adCategory").value,description=el("adDescription").value.trim();
+ const title=el("adTitle").value.trim(),category=el("adCategory").selectedOptions[0]?.dataset.category||el("adCategory").value,description=el("adDescription").value.trim();
  const otherName=category==="Other Scrap"?el("otherScrapName").value.trim():"";
  const finalDescription=category==="Other Scrap"?"Other Scrap item: "+otherName+"\n\n"+description:description;
  if(!el("termsAccepted").checked)return say("Please accept the Terms of Use before posting an ad.");
