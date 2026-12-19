@@ -17,6 +17,9 @@ UPDATE public.messages
 SET sender_name = 'Marketplace user'
 WHERE sender_name IS NULL OR BTRIM(sender_name) = '';
 
+-- Treat pre-existing messages as already read; only new incoming messages start unread.
+UPDATE public.messages SET read_at = created_at WHERE read_at IS NULL;
+
 CREATE OR REPLACE FUNCTION private.set_message_sender_name()
 RETURNS trigger
 LANGUAGE plpgsql
