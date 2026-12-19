@@ -2308,10 +2308,21 @@ async function deleteMyAccount(){
   const {data:canDelete,error:checkError}=await db.rpc("can_delete_my_account");
   if(checkError)throw checkError;
   if(canDelete!==true)return say("Admin accounts cannot be deleted through self-service. Contact the platform owner if an Admin account must be changed.");
+  let offset=0,paths=[];
+  while(true){
+   const {data:files,error:listError}=await db.storage.from(BUCKET).list(accountId,{limit:1000,offset});
+   if(listError)throw listError;
+   const batch=(files||[]).filter(file=>file.name&&!file.name.startsWith(".")).map(file=>accountId+"/"+file.name);
+   paths.push(...batch);
+   if(!files||files.length<1000)break;
+   offset+=1000;
+  }
+  for(let i=0;i<paths.length;i+=100){
+   const {error:removeError}=await db.storage.from(BUCKET).remove(paths.slice(i,i+100));
+   if(removeError)throw removeError;
+  }
   const {error:deleteError}=await db.rpc("delete_my_account");
   if(deleteError)throw deleteError;
-  // Do not delete media before the database guard confirms account deletion.
-  // Orphaned media can be removed later by a privileged maintenance task.
   await db.auth.signOut().catch(()=>{});
   user=null;isAdmin=false;
   say("Your account and associated marketplace data have been deleted.");
