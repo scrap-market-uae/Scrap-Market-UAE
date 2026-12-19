@@ -2304,6 +2304,9 @@ async function deleteMyAccount(){
  if(!confirm(uiText("Permanently delete your Scrap Market UAE account, advertisements, messages, reports and uploaded media? This cannot be undone.")))return;
  const accountId=user.id;
  try{
+  const {data:canDelete,error:checkError}=await db.rpc("can_delete_my_account");
+  if(checkError)throw checkError;
+  if(canDelete!==true)return say("This is the only Admin account. Add another Admin before deleting this account.");
   let offset=0,paths=[];
   while(true){
    const {data:files,error:listError}=await db.storage.from(BUCKET).list(accountId,{limit:1000,offset});
