@@ -2577,7 +2577,7 @@ function setupMessageRealtime(){
  messageRealtimeChannel=db.channel("market-messages-"+user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"receiver_id=eq."+user.id},async payload=>{
   await updateUnreadBadge();
   if(el("page-messages").classList.contains("active")){await loadConversations();if(!el("chatArea").classList.contains("hidden")&&el("chatReceiver").value===payload.new.sender_id&&el("chatAdId").value===payload.new.ad_id)await loadChatMessages();}
-  if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){const title=payload.new.sender_name||"New marketplace message";const options={body:String(payload.new.body||"You received a new message.").slice(0,140),icon:"./icon-192.png",badge:"./icon-192.png",tag:"market-message-"+payload.new.id,data:{url:APP_URL}};try{const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}catch(error){console.warn("Message notification unavailable:",error);}}
+  if("Notification" in window&&Notification.permission==="granted"){const title=payload.new.sender_name||"New marketplace message";const options={body:String(payload.new.body||"You received a new message.").slice(0,140),icon:"./icon-192.png",badge:"./icon-192.png",tag:"market-message-"+payload.new.id,data:{url:APP_URL}};try{const registration=await navigator.serviceWorker.ready;await registration.showNotification(title,options);}catch(error){console.warn("Message notification unavailable:",error);}}
  }).subscribe();
 }
 async function requestMessageNotifications(){
@@ -2591,19 +2591,11 @@ async function loadConversations(){
  const {data,error}=await db.from("messages").select("id,ad_id,sender_id,receiver_id,sender_name,body,created_at,read_at").or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(100);
  if(error){el("conversationList").innerHTML=`<p class="hint">${safe(error.message)}</p>`;return}
  const rows=data||[],seen=new Set(),groups=[];
- rows.forEach(m=>{const other=m.sender_id===user.id?m.receiver_id:m.sender_id;const key=[m.ad_id,other].sort().join(":");if(!seen.has(key)){seen.add(key);groups.push({...m,other,unread:rows.filter(x=>x.ad_id===m.ad_id&&x.sender_id===other&&x.receiver_id===user.id&&!x.read_at).length});}});
- el("conversationList").innerHTML=groups.length?groups.map(m=>`<div class="list-item"><strong>${safe(m.sender_id===user.id?"You":m.sender_name||"Marketplace user")} · Ad: ${safe(m.ad_id)}</strong>${m.unread?` <span class="message-badge">${m.unread}</span>`:""}<p class="hint">${safe(m.body)}</p><button class="btn light small" onclick="openChat('${safe(m.ad_id)}','${safe(m.other)}','Marketplace conversation')">Open Conversation</button></div>`).join(""):"<p class='hint'>No messages yet. Open an approved ad and choose Message Seller.</p>";
+ rows.forEach(m=>{const other=m.sender_id===user.id?m.receiver_id:m.sender_id;const key=[m.ad_id,other].sort().join(":");if(!seen.has(key)){seen.add(key);const partner=rows.find(x=>x.ad_id===m.ad_id&&x.sender_id===other);groups.push({...m,other,displayName:partner?.sender_name||"Marketplace user",unread:rows.filter(x=>x.ad_id===m.ad_id&&x.sender_id===other&&x.receiver_id===user.id&&!x.read_at).length});}});
+ el("conversationList").innerHTML=groups.length?groups.map(m=>`<div class="list-item"><strong>${safe(m.displayName)} · Ad: ${safe(m.ad_id)}</strong>${m.unread?` <span class="message-badge">${m.unread}</span>`:""}<p class="hint">${safe(m.body)}</p><button class="btn light small" onclick="openChat('${safe(m.ad_id)}','${safe(m.other)}','Marketplace conversation')">Open Conversation</button></div>`).join(""):"<p class='hint'>No messages yet. Open an approved ad and choose Message Seller.</p>";
  await updateUnreadBadge();
 }
 
- if(!user){el("messagesNotice").classList.remove("hidden");el("conversationList").innerHTML="";el("chatArea").classList.add("hidden");return}
- el("messagesNotice").classList.add("hidden");
- const {data,error}=await db.from("messages").select("*").or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(100);
- if(error){el("conversationList").innerHTML=`<p class="hint">${safe(error.message)}</p>`;return}
- const rows=data||[];const seen=new Set();const groups=[];
- rows.forEach(m=>{const key=[m.ad_id,m.sender_id===user.id?m.receiver_id:m.sender_id].sort().join(":");if(!seen.has(key)){seen.add(key);groups.push(m)}});
- el("conversationList").innerHTML=groups.length?groups.map(m=>`<div class="list-item"><strong>Ad: ${safe(m.ad_id)}</strong><p class="hint">${safe(m.body)}</p><button class="btn light small" onclick="openChat('${safe(m.ad_id)}','${safe(m.sender_id===user.id?m.receiver_id:m.sender_id)}','Marketplace conversation')">Open Conversation</button></div>`).join(""):"<p class='hint'>No messages yet. Open an approved ad and choose Message Seller.</p>";
-}
 function refreshTermsControls(){
  const wrap=el("chatTermsWrap");if(wrap)wrap.classList.toggle("hidden",hasAcceptedMarketplaceTerms);
 }
