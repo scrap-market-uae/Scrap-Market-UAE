@@ -2410,7 +2410,8 @@ async function verifyPhoneOtp(){
  const {error}=await db.auth.verifyOtp({phone,token,type:"sms"});if(error)return say(error.message);
  say("Login successful.");await refreshAuth();
 }
-async function logout(){const {error}=await db.auth.signOut();if(error)return say(error.message);user=null;await refreshAuth();showPage("home")}
+async function disablePushNotifications(){try{if(!("serviceWorker" in navigator))return;const registration=await navigator.serviceWorker.ready;const subscription=await registration.pushManager.getSubscription();if(subscription){await db.from("push_subscriptions").delete().eq("endpoint",subscription.endpoint);await subscription.unsubscribe();}}catch(error){console.warn("Could not remove this device push subscription:",error);}}
+async function logout(){await disablePushNotifications();const {error}=await db.auth.signOut();if(error)return say(error.message);user=null;await refreshAuth();showPage("home")}
 async function deleteMyAccount(){
  if(!user)return say("Please sign in first.");
  if(!confirm(uiText("Permanently delete your Scrap Market UAE account, advertisements, messages, reports and uploaded media? This cannot be undone.")))return;
@@ -2796,7 +2797,7 @@ async function closeReport(id){
 }
 db.auth.onAuthStateChange(()=>{setTimeout(refreshAuth,0)});
 trackPageView("home");
-(async()=>{setLanguage(localStorage.getItem("scrapMarketLanguage")||"en");await refreshAuth();await loadHomeAds()})();
+(async()=>{setLanguage(localStorage.getItem("scrapMarketLanguage")||"en");await refreshAuth();await loadHomeAds();if(location.hash==="#page-messages")showPage("messages");})();
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("Service worker registration failed:",error)));}
 </script>
 <script src="./pwa-install.js"></script>
