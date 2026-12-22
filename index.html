@@ -247,6 +247,11 @@ footer{background:var(--green);color:#fff;text-align:center;padding:24px 15px;fo
       </div>
       <button class="btn light small" onclick="refreshAnalytics()">Refresh Analytics</button>
       <hr>
+      <h3 class="sub-title">Registered Users</h3>
+      <p class="hint">Admin-only list. Shows account name, email, registration date and email verification status. No phone numbers or private messages are displayed.</p>
+      <button class="btn light small" onclick="loadAdminUsers()">Refresh Users</button>
+      <div id="adminUsers"><p class="hint">Loading registered users…</p></div>
+      <hr>
       <h3 class="sub-title">Advertisement Review</h3>
       <div class="row"><select id="adminStatus" onchange="loadAdminAds()"><option value="pending">Pending Ads</option><option value="approved">Approved Ads</option><option value="rejected">Rejected Ads</option><option value="expired">Expired Ads</option><option value="all">All Ads</option></select><button class="btn light" onclick="refreshAdmin()">Refresh</button></div>
       <div id="adminAds" class="grid"></div>
@@ -2734,10 +2739,25 @@ async function refreshAdmin(){
  const a=ads.data||[],r=reports.data||[],sa=scrapAds.data||[];
  el("countAll").textContent=a.length+sa.length;el("countPending").textContent=a.filter(x=>x.status==="pending").length+sa.filter(x=>x.status==="pending").length;
  const {data:registeredUsers,error:userCountError}=await db.rpc("admin_registered_user_count");
- el("countUsers").textContent=userCountError?"—":registeredUsers;el("countMessages").textContent="—";el("countReports").textContent=r.length;el("countScrapAds").textContent=sa.length;
+ el("countUsers").textContent=userCountError?"—":registeredUsers;await loadAdminUsers();el("countMessages").textContent="—";el("countReports").textContent=r.length;el("countScrapAds").textContent=sa.length;
  await loadAdminAds(a);await loadAdminScrapAds(sa);
  el("adminMessageLog").innerHTML="<p class='hint'>Private conversations are visible only to their participants. Administrators cannot read message contents.</p>";
  el("adminReports").innerHTML=reports.error?`<p class="hint">${safe(reports.error.message)}</p>`:(r.length?r.map(x=>`<div class="list-item"><strong>${x.target_user_id?"User: "+safe(x.target_user_id):"Ad: "+safe(x.ad_id)}</strong><p>${safe(x.reason)}</p><span class="pill">${safe(x.status)}</span> <button class="btn light small" onclick="closeReport('${safe(x.id)}')">Mark Reviewed</button></div>`).join(""):"<p class='hint'>No reports.</p>");
+}
+async function loadAdminUsers(){
+ if(!admin())return;
+ const target=el("adminUsers");
+ if(!target)return;
+ target.innerHTML="<p class='hint'>Loading registered users…</p>";
+ const {data,error}=await db.rpc("admin_registered_users");
+ if(error){target.innerHTML="<p class='hint'>Could not load users: "+safe(error.message)+"</p>";return}
+ const rows=data||[];
+ if(!rows.length){target.innerHTML="<p class='hint'>No registered users found.</p>";return}
+ target.innerHTML='<div class="grid">'+rows.map(u=>{
+  const date=u.registered_at?new Date(u.registered_at).toLocaleString():"Date unavailable";
+  const status=u.email_confirmed?'<span class="pill">Email verified</span>':'<span class="pill">Not verified</span>';
+  return '<article class="list-item"><strong>'+safe(u.display_name||"Name not provided")+'</strong><p>'+safe(u.email||"No email provided")+'</p><p class="hint">Registered: '+safe(date)+'</p>'+status+'</article>';
+ }).join("")+'</div>';
 }
 async function loadAdminAds(existing){
  if(!admin())return;
