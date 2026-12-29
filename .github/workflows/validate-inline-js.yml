@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - feature/admin-ad-editing
     paths:
       - 'index.html'
       - '.github/workflows/validate-inline-js.yml'
