@@ -2808,15 +2808,22 @@ async function saveAdminAdEdits(event,id){
  const contact_phone=el("adminEditPhone-"+id).value.trim();
  if(!title||!description||!location)return say("Title, description and location are required.");
  if(rawPrice!==""&&(!Number.isFinite(Number(rawPrice))||Number(rawPrice)<0))return say("Enter a valid non-negative AED price.");
+ if(contact_phone.length>25)return say("Contact phone must be 25 characters or fewer.");
  const issue=policyCheck(title,description,category);if(issue)return say(issue);
- const form=el("adminEditForm-"+id),buttons=form.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
+ const form=el("adminEditForm-"+id);if(!form)return;
+ const buttons=form.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
  const changes={title,category,description,location,price:rawPrice===""?null:Number(rawPrice),contact_phone};
- const {data,error}=await db.from("ads").update(changes).eq("id",id).select("id").maybeSingle();
- buttons.forEach(b=>b.disabled=false);
- if(error)return say("Could not save advertisement: "+error.message);
- if(!data)return say("No advertisement was updated. Please check Admin database permissions.");
- say("Advertisement details updated.");
- await refreshAdmin();await loadHomeAds();await loadBrowseAds();
+ try{
+  const {data,error}=await db.from("ads").update(changes).eq("id",id).select("id").maybeSingle();
+  if(error)throw error;
+  if(!data)return say("No advertisement was updated. Please check Admin database permissions.");
+  say("Advertisement details updated.");
+  await refreshAdmin();await loadHomeAds();await loadBrowseAds();
+ }catch(error){
+  say("Could not save advertisement: "+(error.message||error));
+ }finally{
+  buttons.forEach(b=>b.disabled=false);
+ }
 }
 async function setAdStatus(id,status){
  if(!admin())return say("Admin only.");
