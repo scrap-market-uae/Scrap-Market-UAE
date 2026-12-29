@@ -12,18 +12,33 @@ on:
       - 'index.html'
       - '.github/workflows/validate-inline-js.yml'
 
+permissions:
+  contents: read
+
 jobs:
   validate-inline-js:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out pull request source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Download index.html from GitHub API
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const ref = context.payload.pull_request?.head.sha || context.sha;
+            const response = await github.rest.repos.getContent({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path: 'index.html',
+              ref
+            });
+            if (!('content' in response.data)) {
+              throw new Error('GitHub did not return index.html content.');
+            }
+            fs.writeFileSync('index.html', Buffer.from(response.data.content, 'base64'));
       - name: Check inline JavaScript syntax
         shell: bash
         run: |
@@ -34,7 +49,7 @@ jobs:
           import tempfile
 
           html = pathlib.Path("index.html").read_text(encoding="utf-8")
-          scripts = re.finditer(r'<script\b([^>]*)>(.*?)</script\s*>', html, re.I | re.S)
+          scripts = re.finditer(r'<script\\b([^>]*)>(.*?)</script\\s*>', html, re.I | re.S)
           checked = 0
 
           for match in scripts:
