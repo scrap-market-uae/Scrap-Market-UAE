@@ -2367,7 +2367,7 @@ function scrapPublicCard(ad){
 }
 function adCard(ad,isAdmin=false){
  const status=String(ad.status||"pending");
- const adminButtons=isAdmin?`<div class="ad-actions"><button class="btn small gold" onclick="setAdStatus('${safe(ad.id)}','approved')">Approve</button><button class="btn small light" onclick="setAdStatus('${safe(ad.id)}','rejected')">Reject</button><button class="btn small red" onclick="removeAd('${safe(ad.id)}')">Remove / Sold</button></div>`:"";
+ const adminButtons=isAdmin?`<div class="ad-actions"><button class="btn small light" onclick="toggleAdEditor('${safe(ad.id)}')">Edit details</button><button class="btn small gold" onclick="setAdStatus('${safe(ad.id)}','approved')">Approve</button><button class="btn small light" onclick="setAdStatus('${safe(ad.id)}','rejected')">Reject</button><button class="btn small red" onclick="removeAd('${safe(ad.id)}')">Remove / Sold</button></div><form id="adminEditForm-${safe(ad.id)}" class="panel hidden" onsubmit="saveAdminAdEdits(event,'${safe(ad.id)}')"><h4>Edit advertisement</h4><label>Title</label><input id="adminEditTitle-${safe(ad.id)}" maxlength="120" required value="${safe(ad.title)}"><label>Category</label><select id="adminEditCategory-${safe(ad.id)}" required>${["Scrap Metal","Aluminum","Copper","Iron","Batteries","Scrap Vehicles","Vehicle Parts","Machinery","AC Scrap","Other Scrap","Used Goods"].map(v=>'<option value="'+safe(v)+'"'+(ad.category===v?' selected':'')+'>'+safe(v)+'</option>').join("")}</select><label>Description</label><textarea id="adminEditDescription-${safe(ad.id)}" maxlength="2000" required>${safe(ad.description)}</textarea><label>Location</label><input id="adminEditLocation-${safe(ad.id)}" maxlength="100" required value="${safe(ad.location)}"><label>Price in AED (optional)</label><input id="adminEditPrice-${safe(ad.id)}" type="number" min="0" step="0.01" value="${ad.price===null||ad.price===undefined?"":safe(ad.price)}"><label>Contact phone / WhatsApp (optional)</label><input id="adminEditPhone-${safe(ad.id)}" maxlength="25" value="${safe(ad.contact_phone||"")}"><p class="hint">Existing photos and videos are not changed by this editor.</p><div class="ad-actions"><button class="btn small gold" type="submit">Save changes</button><button class="btn small light" type="button" onclick="toggleAdEditor('${safe(ad.id)}',false)">Cancel</button></div></form>`:"";
  const expired=ad.expires_at&&new Date(ad.expires_at)<=new Date();
  const daysLeft=ad.expires_at?Math.max(0,Math.ceil((new Date(ad.expires_at)-Date.now())/86400000)):15;
  const expiryInfo=ad.status==="approved"?(expired?"<div class='meta'>Expired · "+new Date(ad.expires_at).toLocaleDateString()+"</div>":"<div class='meta'>Expires in "+daysLeft+" day"+(daysLeft===1?"":"s")+"</div>"):"";
@@ -2792,6 +2792,31 @@ async function removeScrapAd(id){
  const {error}=await db.from("scrap_ads").delete().eq("id",id);
  if(error)return say("Delete failed: "+error.message);
  say("Scrap advertisement deleted.");await refreshAdmin();
+}
+function toggleAdEditor(id,show){
+ if(!admin())return say("Admin only.");
+ const form=el("adminEditForm-"+id);if(!form)return;
+ form.classList.toggle("hidden",show===undefined?!form.classList.contains("hidden"):!show);
+}
+async function saveAdminAdEdits(event,id){
+ event.preventDefault();if(!admin())return say("Admin only.");
+ const title=el("adminEditTitle-"+id).value.trim();
+ const category=el("adminEditCategory-"+id).value;
+ const description=el("adminEditDescription-"+id).value.trim();
+ const location=el("adminEditLocation-"+id).value.trim();
+ const rawPrice=el("adminEditPrice-"+id).value.trim();
+ const contact_phone=el("adminEditPhone-"+id).value.trim();
+ if(!title||!description||!location)return say("Title, description and location are required.");
+ if(rawPrice!==""&&(!Number.isFinite(Number(rawPrice))||Number(rawPrice)<0))return say("Enter a valid non-negative AED price.");
+ const issue=policyCheck(title,description,category);if(issue)return say(issue);
+ const form=el("adminEditForm-"+id),buttons=form.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
+ const changes={title,category,description,location,price:rawPrice===""?null:Number(rawPrice),contact_phone};
+ const {data,error}=await db.from("ads").update(changes).eq("id",id).select("id").maybeSingle();
+ buttons.forEach(b=>b.disabled=false);
+ if(error)return say("Could not save advertisement: "+error.message);
+ if(!data)return say("No advertisement was updated. Please check Admin database permissions.");
+ say("Advertisement details updated.");
+ await refreshAdmin();await loadHomeAds();await loadBrowseAds();
 }
 async function setAdStatus(id,status){
  if(!admin())return say("Admin only.");
