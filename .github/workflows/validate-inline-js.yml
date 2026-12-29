@@ -32,14 +32,14 @@ jobs:
           import tempfile
 
           html = pathlib.Path("index.html").read_text(encoding="utf-8")
-          scripts = re.finditer(r'<script\\b([^>]*)>(.*?)</script\\s*>', html, re.I | re.S)
+          scripts = re.finditer(r'<script\b([^>]*)>(.*?)</script\s*>', html, re.I | re.S)
           checked = 0
 
-          for index, match in enumerate(scripts, 1):
+          for match in scripts:
               attrs, source = match.group(1), match.group(2)
-              if re.search(r'\\bsrc\\s*=', attrs, re.I):
+              if "src=" in attrs.lower():
                   continue
-              if re.search(r'type\\s*=\\s*["\\']application/ld\\+json["\\']', attrs, re.I):
+              if "application/ld+json" in attrs.lower():
                   continue
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as js_file:
                   js_file.write(source)
