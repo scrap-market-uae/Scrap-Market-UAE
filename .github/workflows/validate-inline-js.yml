@@ -1,0 +1,71 @@
+name: Validate inline JavaScript
+
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - '.github/workflows/validate-inline-js.yml'
+  push:
+    branches:
+      - main
+      - feature/admin-ad-editing
+    paths:
+      - 'index.html'
+      - '.github/workflows/validate-inline-js.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-inline-js:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Download index.html from GitHub API
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const ref = context.payload.pull_request?.head.sha || context.sha;
+            const response = await github.rest.repos.getContent({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path: 'index.html',
+              ref
+            });
+            if (!('content' in response.data)) {
+              throw new Error('GitHub did not return index.html content.');
+            }
+            fs.writeFileSync('index.html', Buffer.from(response.data.content, 'base64'));
+      - name: Check inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import tempfile
+
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          scripts = re.finditer(r'<script\b([^>]*)>(.*?)</script\s*>', html, re.I | re.S)
+          checked = 0
+
+          for match in scripts:
+              attrs, source = match.group(1), match.group(2)
+              if "src=" in attrs.lower():
+                  continue
+              if "application/ld+json" in attrs.lower():
+                  continue
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as js_file:
+                  js_file.write(source)
+                  js_file.flush()
+                  subprocess.run(["node", "--check", js_file.name], check=True)
+              checked += 1
+
+          if not checked:
+              raise SystemExit("No inline JavaScript blocks were found.")
+          print(f"JavaScript syntax check passed for {checked} inline script block(s).")
+          PY
