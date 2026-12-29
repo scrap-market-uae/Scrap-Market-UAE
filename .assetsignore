@@ -1,0 +1,10 @@
+# Ignore internal repository files from being served as public assets
+/.github/
+/.git/
+/.wrangler/
+/scripts/
+/README.md
+/PLAY_STORE_RELEASE_CHECKLIST.md
+/wrangler.jsonc
+/.assetsignore
+/**/*.md
