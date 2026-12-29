@@ -1,0 +1,53 @@
+name: Validate inline JavaScript
+
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - '.github/workflows/validate-inline-js.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - '.github/workflows/validate-inline-js.yml'
+
+jobs:
+  validate-inline-js:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import tempfile
+
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          scripts = re.finditer(r'<script\\b([^>]*)>(.*?)</script\\s*>', html, re.I | re.S)
+          checked = 0
+
+          for index, match in enumerate(scripts, 1):
+              attrs, source = match.group(1), match.group(2)
+              if re.search(r'\\bsrc\\s*=', attrs, re.I):
+                  continue
+              if re.search(r'type\\s*=\\s*["\\']application/ld\\+json["\\']', attrs, re.I):
+                  continue
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as js_file:
+                  js_file.write(source)
+                  js_file.flush()
+                  subprocess.run(["node", "--check", js_file.name], check=True)
+              checked += 1
+
+          if not checked:
+              raise SystemExit("No inline JavaScript blocks were found.")
+          print(f"JavaScript syntax check passed for {checked} inline script block(s).")
+          PY
