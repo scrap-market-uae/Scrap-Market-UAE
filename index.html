@@ -2590,7 +2590,7 @@ function setupMessageRealtime(){
   if("Notification" in window&&Notification.permission==="granted"){try{const registration=await navigator.serviceWorker.ready;const subscription=await registration.pushManager.getSubscription();if(!subscription){const title=payload.new.sender_name||"New marketplace message";await registration.showNotification(title,{body:String(payload.new.body||"You received a new message.").slice(0,140),icon:"./icon-192.png",badge:"./icon-192.png",tag:"market-message-"+payload.new.id,data:{url:APP_URL}});}}catch(error){console.warn("Fallback message notification unavailable:",error);}}
  }).subscribe();
 }
-const VAPID_PUBLIC_KEY = "CONFIGURE_VAPID_PUBLIC_KEY";
+const VAPID_PUBLIC_KEY = "BDvQA8U8qZ1DaVMr_1pKeyckNZtB3pYhe8K8FRxjWMcvI2Cmx1pWLi715Fj9fpSQHykd2wPZJfy6kvdjIbH3wfw";
 function urlBase64ToUint8Array(value){
  const padding="=".repeat((4-value.length%4)%4);
  const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
