@@ -2379,7 +2379,8 @@ function adCard(ad,isAdmin=false){
  const whatsappButton=phone?'<a class="btn small light" href="https://wa.me/'+phone+'?text='+encodeURIComponent(whatsappMessage)+'" target="_blank" rel="noopener noreferrer">WhatsApp Seller</a>':'';
  const messageButton=user&&!isOwner?'<button class="btn small light" onclick="openChat(\''+safe(ad.id)+'\',\''+safe(ad.user_id)+'\',\''+safe(ad.title)+'\')">Message Seller</button><button class="btn small light" onclick="reportAd(\''+safe(ad.id)+'\')">Report</button>':'';
  const userButtons=!isAdmin&&!isOwner&&(whatsappButton||messageButton)?'<div class="ad-actions">'+whatsappButton+messageButton+'</div>':'';
- return `<article class="ad-card" data-ad-id="${safe(ad.id)}" data-ad-source="ads">${mediaHtml(ad)}<div class="ad-content"><h3>${safe(ad.title)}</h3><div class="ad-desc">${safe(ad.description)}</div><div class="ad-category-line"><span class="ad-category">${safe(ad.category)}</span><span class="ad-location">📍 ${safe(ad.location)}</span></div><div class="price">${ad.price!==null&&ad.price!==undefined&&ad.price!==""?"AED "+safe(ad.price):"Contact for price"}</div><span class="pill ${safe(status)}">${safe(status.toUpperCase())}</span>${isAdmin?`<div class="meta">Seller ID: ${safe(ad.user_id)}</div>`:""}${adminButtons}${expiryInfo}${renewButton}${userButtons}</div></article>`;
+ const ownerButton=!isAdmin&&isOwner?'<div class="ad-actions"><button class="btn small red" onclick="deleteMyAd(\''+safe(ad.id)+'\')">Delete my ad</button></div>':'';
+ return `<article class="ad-card" data-ad-id="${safe(ad.id)}" data-ad-source="ads">${mediaHtml(ad)}<div class="ad-content"><h3>${safe(ad.title)}</h3><div class="ad-desc">${safe(ad.description)}</div><div class="ad-category-line"><span class="ad-category">${safe(ad.category)}</span><span class="ad-location">📍 ${safe(ad.location)}</span></div><div class="price">${ad.price!==null&&ad.price!==undefined&&ad.price!==""?"AED "+safe(ad.price):"Contact for price"}</div><span class="pill ${safe(status)}">${safe(status.toUpperCase())}</span>${isAdmin?`<div class="meta">Seller ID: ${safe(ad.user_id)}</div>`:""}${adminButtons}${expiryInfo}${renewButton}${ownerButton}${userButtons}</div></article>`;
 }
 async function refreshAuth(){
  const {data}=await db.auth.getSession();user=data.session?.user||null;
@@ -2844,6 +2845,15 @@ async function removeAd(id){
  if(!admin()||!confirm(uiText("Permanently delete this advertisement?")))return;
  const {error}=await db.from("ads").delete().eq("id",id);if(error)return say("Delete failed: "+error.message);
  say("Advertisement deleted.");await refreshAdmin();
+}
+async function deleteMyAd(id){
+ if(!user)return say("Please sign in first.");
+ if(!id||!confirm(uiText("Delete your advertisement permanently? This cannot be undone.")))return;
+ const {data,error}=await db.from("ads").delete().eq("id",id).eq("user_id",user.id).select("id").maybeSingle();
+ if(error)return say("Your advertisement could not be deleted: "+error.message);
+ if(!data)return say("No advertisement was deleted. You can only delete your own advertisement.");
+ say("Your advertisement has been removed from the marketplace.");
+ await loadMyAds();await loadHomeAds();await loadBrowseAds();
 }
 async function closeReport(id){
  if(!admin())return;
